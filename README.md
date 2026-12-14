@@ -147,15 +147,15 @@ So I bought two more of the same watch, hoping to land one that matched. Both we
 
 | Board | SoC | Status |
 | :--- | :--- | :--- |
-| `LM716-MB-V1.1` (2018) | marking `2657B1` — never positively identified | Unresolved. Flex cable damaged while probing; board may still be alive headless. |
+| `LM716-MB-V1.1` (2018) | marking `2657B1` — never positively identified | Dead. |
 | `LH716-MB-V9.6` (2025) | HunterSun / OnMicro `HS6620C` (Cortex-M3) | **This repo.** |
-| `HBS3526` | OnChip / Guangzhou Honor Micro `HBS3526` (Cortex-M4+) | Parked. Standard ARM core, no public datasheet. |
+| `HBS3526` | OnChip / Guangzhou Honor Micro `HBS3526` (Cortex-M4+) | Dead. |
 
 Same plastic shell, same 80×160 panel, same companion **FitPro** phone app, same UI — three different vendors inside, running three completely different firmwares.
 
 **There is no reliable count of how many variants exist, and no way to buy a specific one.** These aren't a product with revisions; they're a shell and a commodity panel wrapped around whichever BOM was cheapest the week the batch ran. The vendor's own app ships **JieLi, Realtek, OnMicro and Yichip** OTA SDKs in a single binary — four silicon families supported at once, because at any given moment the same case is being built with all of them. Nothing on the outside tells you which you got.
 
-So the working title of this repo is "the one that happened to be tractable." The other two are still on the bench.
+So the working title of this repo is "the one that happened to be tractable." The other two are now dead, and this saga is parked until I buy more of these watches.
 
 ## License
 MIT License — see [LICENSE](LICENSE).
