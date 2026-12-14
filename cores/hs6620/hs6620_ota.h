@@ -1,0 +1,27 @@
+/*
+ * Always-On Core BLE OTA + Rescue Mode for FitPro LH716 (HS6620C)
+ */
+#ifndef HS6620_OTA_H
+#define HS6620_OTA_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Sketch/board opt-out hook: override with HS6620_DISABLE_OTA() or -DDISABLE_OTA */
+bool hs6620_ota_enabled(void);
+
+/* Initialize always-on BLE OTA ("FitPro-OTA"). If rescueMode==true, never returns. */
+void hs6620_ota_init(bool rescueMode);
+
+/* Non-blocking background BLE OTA event pump (called from yield() / loop()) */
+void hs6620_ota_poll(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HS6620_OTA_H */

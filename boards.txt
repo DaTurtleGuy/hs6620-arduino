@@ -1,0 +1,40 @@
+menu.boot=Boot Target
+menu.ota=BLE OTA
+menu.upload=Upload Method
+
+lh716.name=FitPro LH716 (HS6620C)
+
+lh716.upload.tool=swd_sram
+lh716.upload.protocol=swd
+lh716.upload.maximum_size=122880
+lh716.upload.maximum_data_size=122880
+
+lh716.build.mcu=cortex-m3
+lh716.build.f_cpu=24000000L
+lh716.build.board=FITPRO_LH716
+lh716.build.core=hs6620
+lh716.build.variant=lh716_v96
+lh716.build.arch=HS6620
+lh716.build.ldscript=hs6620_sram.ld
+lh716.build.extra_flags=
+
+# Boot Target menu: default SRAM (SWD debug, 0x20000000) or Flash (sf_boot, 0x00000000)
+lh716.menu.boot.sram=SRAM via SWD (0x20000000, safe / no flash write)
+lh716.menu.boot.sram.build.ldscript=hs6620_sram.ld
+
+lh716.menu.boot.flash=SPI Flash via sf_boot (0x00000000, for OTA/flash)
+lh716.menu.boot.flash.build.ldscript=hs6620_flash.ld
+
+# BLE OTA menu: enabled by default (always-on + Touch/Fault Rescue)
+lh716.menu.ota.enabled=Enabled (Default, always-on + Rescue)
+lh716.menu.ota.enabled.build.extra_flags=
+
+lh716.menu.ota.disabled=Disabled (-DDISABLE_OTA, saves 16 KB RAM)
+lh716.menu.ota.disabled.build.extra_flags=-DDISABLE_OTA
+
+# Upload Method menu
+lh716.menu.upload.sram=ST-Link SWD (SRAM 0x20000000)
+lh716.menu.upload.sram.upload.tool=swd_sram
+
+lh716.menu.upload.ble=Wireless BLE OTA (SPI Flash A/B)
+lh716.menu.upload.ble.upload.tool=ble_ota

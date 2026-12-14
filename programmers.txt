@@ -1,0 +1,4 @@
+stlink_sram.name=ST-Link V2 SWD (SRAM-only, OpenOCD)
+stlink_sram.communication=usb
+stlink_sram.protocol=swd
+stlink_sram.program.tool=swd_sram

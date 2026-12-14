@@ -1,0 +1,70 @@
+name=FitPro HS6620C (ARM Cortex-M3)
+version=1.0.0
+
+# Toolchain (system arm-none-eabi-gcc)
+compiler.path=/usr/bin/
+compiler.c.cmd=arm-none-eabi-gcc
+compiler.cpp.cmd=arm-none-eabi-g++
+compiler.S.cmd=arm-none-eabi-gcc
+compiler.ar.cmd=arm-none-eabi-ar
+compiler.objcopy.cmd=arm-none-eabi-objcopy
+compiler.size.cmd=arm-none-eabi-size
+
+compiler.warning_flags=-Wall -Wextra -Wno-unused-parameter
+compiler.warning_flags.none=-w
+compiler.warning_flags.default=
+compiler.warning_flags.more=-Wall
+compiler.warning_flags.all=-Wall -Wextra -Wno-unused-parameter
+
+compiler.c.flags=-c -mcpu=cortex-m3 -mthumb -Os -g -ffunction-sections -fdata-sections -MMD -std=gnu11 {compiler.warning_flags}
+compiler.cpp.flags=-c -mcpu=cortex-m3 -mthumb -Os -g -ffunction-sections -fdata-sections -MMD -std=gnu++14 -fno-exceptions -fno-rtti -fno-threadsafe-statics {compiler.warning_flags}
+compiler.S.flags=-c -mcpu=cortex-m3 -mthumb -x assembler-with-cpp -MMD
+compiler.ar.flags=rcs
+compiler.c.elf.flags=-mcpu=cortex-m3 -mthumb -Os -nostartfiles --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections "-Wl,-Map,{build.path}/{build.project_name}.map"
+compiler.c.elf.libs=-lc -lm -lgcc
+
+compiler.c.extra_flags=
+compiler.cpp.extra_flags=
+compiler.S.extra_flags=
+compiler.c.elf.extra_flags=
+compiler.ar.extra_flags=
+
+build.extra_flags=
+
+# Compile C files
+recipe.c.o.pattern="{compiler.path}{compiler.c.cmd}" {compiler.c.flags} -DF_CPU={build.f_cpu} -DARDUINO={runtime.ide.version} -DARDUINO_{build.board} -DARDUINO_ARCH_{build.arch} {compiler.c.extra_flags} {build.extra_flags} {includes} "{source_file}" -o "{object_file}"
+
+# Compile C++ files
+recipe.cpp.o.pattern="{compiler.path}{compiler.cpp.cmd}" {compiler.cpp.flags} -DF_CPU={build.f_cpu} -DARDUINO={runtime.ide.version} -DARDUINO_{build.board} -DARDUINO_ARCH_{build.arch} {compiler.cpp.extra_flags} {build.extra_flags} {includes} "{source_file}" -o "{object_file}"
+
+# Compile Assembly files
+recipe.S.o.pattern="{compiler.path}{compiler.S.cmd}" {compiler.S.flags} -DF_CPU={build.f_cpu} -DARDUINO={runtime.ide.version} -DARDUINO_{build.board} -DARDUINO_ARCH_{build.arch} {compiler.S.extra_flags} {build.extra_flags} {includes} "{source_file}" -o "{object_file}"
+
+# Archive core
+recipe.ar.pattern="{compiler.path}{compiler.ar.cmd}" {compiler.ar.flags} {compiler.ar.extra_flags} "{archive_file_path}" "{object_file}"
+
+# Link ELF
+recipe.c.combine.pattern="{compiler.path}{compiler.c.cmd}" {compiler.c.elf.flags} {compiler.c.elf.extra_flags} -T "{build.core.path}/ld/{build.ldscript}" -o "{build.path}/{build.project_name}.elf" {object_files} -Wl,--start-group "{build.path}/{archive_file}" {compiler.c.elf.libs} -Wl,--end-group
+
+# Generate BIN and HEX
+recipe.objcopy.bin.pattern="{compiler.path}{compiler.objcopy.cmd}" -O binary "{build.path}/{build.project_name}.elf" "{build.path}/{build.project_name}.bin"
+recipe.objcopy.hex.pattern="{compiler.path}{compiler.objcopy.cmd}" -O ihex "{build.path}/{build.project_name}.elf" "{build.path}/{build.project_name}.hex"
+
+# Output file for export
+recipe.output.tmp_file={build.project_name}.bin
+recipe.output.save_file={build.project_name}.{build.variant}.bin
+
+# Size reporting
+recipe.size.pattern="{compiler.path}{compiler.size.cmd}" -A "{build.path}/{build.project_name}.elf"
+recipe.size.regex=^(?:\.isr_vector|\.text|\.rodata|\.data|\.init_array|\.preinit_array)\s+([0-9]+).*
+recipe.size.regex.data=^(?:\.data|\.bss)\s+([0-9]+).*
+
+# Uploader: Safe SRAM-only SWD via OpenOCD (ZERO flash writes)
+tools.swd_sram.upload.params.verbose=-v
+tools.swd_sram.upload.params.quiet=
+tools.swd_sram.upload.pattern=python3 "{runtime.platform.path}/tools/upload_sram.py" "{build.path}/{build.project_name}.bin"
+
+# Uploader: Wireless BLE OTA to SPI Flash A/B Slots
+tools.ble_ota.upload.params.verbose=-v
+tools.ble_ota.upload.params.quiet=
+tools.ble_ota.upload.pattern=python3 "{runtime.platform.path}/tools/ble_ota_upload.py" "{build.path}/{build.project_name}.bin"

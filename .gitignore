@@ -1,0 +1,22 @@
+# Build outputs & binaries (allow reference hardware dumps in dumps/)
+*.bin
+!dumps/*.bin
+*.elf
+*.hex
+*.map
+*.o
+*.d
+*.a
+build/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Editor / OS clutter
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
