@@ -4,6 +4,25 @@ A lean, bare-metal (no RTOS) **Arduino core** for cheap FitPro-class smartwatche
 
 **Author:** [DaTurtleGuy](https://github.com/DaTurtleGuy) · MIT licensed
 
+> **A note up front:** I built this for myself, to hack one specific $30 watch I happened to buy. It is published because the reverse-engineering notes might save someone else the same weeks — not because it is a polished, general-purpose Arduino core. Expect rough edges, single-board assumptions, and things that are verified on exactly one unit of `LH716-MB-V9.6` and nowhere else. Read [docs/HARDWARE.md](docs/HARDWARE.md) before wiring anything up.
+
+## The Hardware
+
+A ~$30 no-name "FitPro" fitness watch. `LH716-MB-V9.6` PCB (`20250513`), `HS6620C` QFN32 BLE SoC, `JD9850` 80×160 TFT. Nothing is silkscreened except the test pads — everything below was traced by hand and confirmed with a multimeter, a scope, and SWD. *(Click any photo for full resolution.)*
+
+| | |
+| :---: | :---: |
+| [<img src="docs/images/lh716_v96/web/hs6620c_soc_qfn32.jpg" width="440">](docs/images/lh716_v96/hs6620c_soc_qfn32.jpg) | [<img src="docs/images/lh716_v96/web/swd_pads_res_gpio00.jpg" width="440">](docs/images/lh716_v96/swd_pads_res_gpio00.jpg) |
+| **`HS6620C` QFN32** (`114XSDM / 2510203`) — Cortex-M3, 128 KB SRAM, 256 KB ROM, 512 KB SPI flash. 24 MHz crystal at left, `J3Y` NPN vibration-motor driver top right. | **SWD pads** beside the LCD FPC: `GPIO00` (`GPIO0` / `SWCLK`) and `RES` (`GPIO1` / `SWDIO` + `PIN_LCD_RST`). These two pads are the whole recovery path. |
+| [<img src="docs/images/lh716_v96/web/boot_vbat_uart_pads_top.jpg" width="440">](docs/images/lh716_v96/boot_vbat_uart_pads_top.jpg) | [<img src="docs/images/lh716_v96/web/uart_power_pads_bottom.jpg" width="440">](docs/images/lh716_v96/uart_power_pads_bottom.jpg) |
+| **`BOOT` (`GPIO4`), `GND`, `VBAT`, `RX`, `TX`.** Holding `BOOT` low across a cold power-on forces Boot ROM with SWD and UART unlocked — this is what makes the watch effectively unbrickable. Also `T12` / `T15` pogo pads. | **`RX` (`GPIO6`), `TX` (`GPIO5`), `3V3`, `GND`** — the UART1 header at 115200 8N1, plus the `20250513` date code and `-MB-V9.6` silkscreen. |
+| [<img src="docs/images/lh716_v96/web/vbus_bt_antenna_pads.jpg" width="440">](docs/images/lh716_v96/vbus_bt_antenna_pads.jpg) | |
+| **`VBUS`** charger input pad and **`BT`** 2.4 GHz antenna pad. The SoC has an on-die charger (35 mA trickle / 100 mA fast) — no external charge IC on this board. | |
+
+> Full annotated pinout, register map, and flash layout: [docs/HARDWARE.md](docs/HARDWARE.md)
+
+---
+
 ## Highlights
 - **Always-On Wireless BLE OTA (Enabled by Default):**
   - Every compiled sketch automatically advertises **`FitPro-OTA`** over 2.4 GHz BLE (using the Boot ROM's built-in Nordic SoftDevice S130/S132 v2-compatible BLE 4.2 stack) with zero OTA boilerplate required in your `.ino`.
