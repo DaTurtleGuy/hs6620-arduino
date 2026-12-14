@@ -19,6 +19,8 @@ A ~$4 no-name "FitPro" fitness watch. `LH716-MB-V9.6` PCB (`20250513`), `HS6620C
 | [<img src="docs/images/lh716_v96/web/vbus_bt_antenna_pads.jpg" width="440">](docs/images/lh716_v96/vbus_bt_antenna_pads.jpg) | |
 | **`VBUS`** charger input pad and **`BT`** 2.4 GHz antenna pad. The SoC has an on-die charger (35 mA trickle / 100 mA fast) — no external charge IC on this board. | |
 
+> And yes, my microscope is trash. Shut up.
+
 > Full annotated pinout, register map, and flash layout: [docs/HARDWARE.md](docs/HARDWARE.md)
 
 ---
