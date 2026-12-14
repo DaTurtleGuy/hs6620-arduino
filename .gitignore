@@ -14,6 +14,10 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
+# Local-only notes — never publish
+LOCAL_PIPELINE.md
+*.local.md
+
 # Editor / OS clutter
 .DS_Store
 *.swp
