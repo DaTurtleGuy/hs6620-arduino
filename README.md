@@ -120,7 +120,7 @@ python3 tools/img2rgb565.py my_image.png examples/05_ShowImage/image_data.h
 
 ## Credit Where It's Due
 
-This project exists because of one video: **[Porting Python to a terrible $3 smartwatch](https://www.youtube.com/watch?v=sv58aPvIonw)** by **[David Given / Poking Technology](https://www.youtube.com/@hjalfi)**.
+This project exists because of one video: **[Porting Python to a terrible $3 smartwatch](https://www.youtube.com/watch?v=sv58aPvIonw)** by **[Poking Technology](https://www.youtube.com/@hjalfi)**.
 
 That's the watch I actually bought — the same white FitPro-style shell with the same 80×160 panel. He got MicroPython running on a **Telink TLSR8232** with a closed, undocumented TC32 core and **16 KB of SRAM**, and made it look almost routine. Watching that, the obvious question became: *if that's possible, what's under the lookalike watch I can buy for four dollars?*
 
@@ -138,6 +138,24 @@ That's the watch I actually bought — the same white FitPro-style shell with th
 | Toolchain | `tc32-elf-gcc` 4.5.1 | stock `arm-none-eabi-gcc` |
 
 So: **physical resemblance only.** Everything below the plastic is different, and none of his techniques transfer. But the *idea* — that a four-dollar watch is a real computer with a debug port if you're stubborn enough — is entirely his. Go watch the video.
+
+## The Same Watch, Three Different Chips
+
+I watched that video and thought *I have the same watch.* I did not. Finding one took over a year — long enough that I'd stopped expecting to — and when it finally arrived, the chip inside was a no-name part with ARM-style SWD pads, not a Telink. Every tool and technique from the video was useless on it.
+
+So I bought two more of the same watch, hoping to land one that matched. Both were different again. Three watches now, three different SoCs:
+
+| Board | SoC | Status |
+| :--- | :--- | :--- |
+| `LM716-MB-V1.1` (2018) | marking `2657B1` — never positively identified | Unresolved. Flex cable damaged while probing; board may still be alive headless. |
+| `LH716-MB-V9.6` (2025) | HunterSun / OnMicro `HS6620C` (Cortex-M3) | **This repo.** |
+| `HBS3526` | OnChip / Guangzhou Honor Micro `HBS3526` (Cortex-M4+) | Parked. Standard ARM core, no public datasheet. |
+
+Same plastic shell, same 80×160 panel, same-ish "FitPro" app and UI — three different vendors inside.
+
+**There is no reliable count of how many variants exist, and no way to buy a specific one.** These aren't a product with revisions; they're a shell and a commodity panel wrapped around whichever BOM was cheapest the week the batch ran. The vendor's own app ships **JieLi, Realtek, OnMicro and Yichip** OTA SDKs in a single binary — four silicon families supported at once, because at any given moment the same case is being built with all of them. Nothing on the outside tells you which you got.
+
+So the working title of this repo is "the one that happened to be tractable." The other two are still on the bench.
 
 ## License
 MIT License — see [LICENSE](LICENSE).
