@@ -118,5 +118,26 @@ python3 tools/img2rgb565.py my_image.png examples/05_ShowImage/image_data.h
 - [docs/OTA_PROTOCOL.md](docs/OTA_PROTOCOL.md) — Always-on BLE OTA wire protocol, A/B slots, and Rescue Mode.
 - [dumps/README.md](dumps/README.md) — Reference 256 KB Boot ROM, 512 KB stock SPI Flash, 128 KB SRAM, and stock app dumps (`HS6620 A4`).
 
+## Credit Where It's Due
+
+This project exists because of one video: **[Porting Python to a terrible $3 smartwatch](https://www.youtube.com/watch?v=sv58aPvIonw)** by **[David Given / Poking Technology](https://www.youtube.com/@hjalfi)**.
+
+That's the watch I actually bought — the same white FitPro-style shell with the same 80×160 panel. He got MicroPython running on a **Telink TLSR8232** with a closed, undocumented TC32 core and **16 KB of SRAM**, and made it look almost routine. Watching that, the obvious question became: *if that's possible, what's under the lookalike watch I can buy for four dollars?*
+
+**The hardware turned out to be nothing alike.** Different vendor, different core, different architecture — and about **8× the SRAM**:
+
+| | His (`LT716`) | This repo (`LH716-MB-V9.6`) |
+| :--- | :--- | :--- |
+| SoC | Telink `TLSR8232` | HunterSun / OnMicro `HS6620C` |
+| Core | TC32 (proprietary; gcc is a reskinned ARM backend) | ARM Cortex-M3 r2p1 |
+| Clock | 24 MHz | 24 MHz crystal / max 48 MHz core |
+| SRAM | 16 KB | 128 KB |
+| Flash | 512 KB | 512 KB |
+| Panel | 80×160 | 80×160 (`JD9850`) |
+| Debug | SWS (custom single-wire) | Standard SWD (`DPIDR 0x2ba01477`) |
+| Toolchain | `tc32-elf-gcc` 4.5.1 | stock `arm-none-eabi-gcc` |
+
+So: **physical resemblance only.** Everything below the plastic is different, and none of his techniques transfer. But the *idea* — that a four-dollar watch is a real computer with a debug port if you're stubborn enough — is entirely his. Go watch the video.
+
 ## License
 MIT License — see [LICENSE](LICENSE).
