@@ -2,6 +2,8 @@
 
 A lean, bare-metal (no RTOS) **Arduino core** for cheap FitPro-class smartwatches built around the **HunterSun / OnMicro HS6620C** ARM Cortex-M3 BLE 4.2 SoC (`LH716-MB-V9.6` PCB with 80×160 `JD9850` TFT display).
 
+**Author:** [DaTurtleGuy](https://github.com/DaTurtleGuy) · MIT licensed
+
 ## Highlights
 - **Always-On Wireless BLE OTA (Enabled by Default):**
   - Every compiled sketch automatically advertises **`FitPro-OTA`** over 2.4 GHz BLE (using the Boot ROM's built-in Nordic SoftDevice S130/S132 v2-compatible BLE 4.2 stack) with zero OTA boilerplate required in your `.ino`.
