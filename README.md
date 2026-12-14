@@ -4,11 +4,11 @@ A lean, bare-metal (no RTOS) **Arduino core** for cheap FitPro-class smartwatche
 
 **Author:** [DaTurtleGuy](https://github.com/DaTurtleGuy) · MIT licensed
 
-> **A note up front:** I built this for myself, to hack one specific $30 watch I happened to buy. It is published because the reverse-engineering notes might save someone else the same weeks — not because it is a polished, general-purpose Arduino core. Expect rough edges, single-board assumptions, and things that are verified on exactly one unit of `LH716-MB-V9.6` and nowhere else. Read [docs/HARDWARE.md](docs/HARDWARE.md) before wiring anything up.
+> **A note up front:** I built this for myself, to hack one specific ~$4 watch I happened to buy. It is published because the reverse-engineering notes might save someone else the same weeks — not because it is a polished, general-purpose Arduino core. Expect rough edges, single-board assumptions, and things that are verified on exactly one unit of `LH716-MB-V9.6` and nowhere else. Read [docs/HARDWARE.md](docs/HARDWARE.md) before wiring anything up.
 
 ## The Hardware
 
-A ~$30 no-name "FitPro" fitness watch. `LH716-MB-V9.6` PCB (`20250513`), `HS6620C` QFN32 BLE SoC, `JD9850` 80×160 TFT. Nothing is silkscreened except the test pads — everything below was traced by hand and confirmed with a multimeter, a scope, and SWD. *(Click any photo for full resolution.)*
+A ~$4 no-name "FitPro" fitness watch. `LH716-MB-V9.6` PCB (`20250513`), `HS6620C` QFN32 BLE SoC, `JD9850` 80×160 TFT. Nothing is silkscreened except the test pads — everything below was traced by hand and confirmed with a multimeter, a scope, and SWD. *(Click any photo for full resolution.)*
 
 | | |
 | :---: | :---: |
