@@ -17,6 +17,7 @@ extern "C" void Reset_Handler(void);
 #ifdef DISABLE_OTA
 
 extern "C" bool hs6620_ota_enabled(void) { return false; }
+extern "C" bool hs6620_ota_initialized(void) { return false; }
 extern "C" void hs6620_ota_init(bool rescueMode) { (void)rescueMode; }
 extern "C" void hs6620_ota_poll(void) {}
 
@@ -26,10 +27,13 @@ extern "C" __attribute__((weak)) bool hs6620_ota_enabled(void) {
     return true;
 }
 
+extern "C" bool hs6620_ota_initialized(void);
+
 static const uint32_t OTA_SLOT_A_ADDR = 0x030000u; /* Sector 0x30 (96 KB) */
 static const uint32_t OTA_SLOT_B_ADDR = 0x050000u; /* Sector 0x50 (96 KB) */
 static const uint32_t OTA_MAX_SIZE    = 96u * 1024u;
 static const uint32_t MBR_ADDR        = 0x001000u;
+static const uint32_t MBR_BAK_ADDR    = 0x002000u; /* Backup MBR (Boot ROM fallback) */
 static const uint32_t CALIB_START     = 0x07C000u; /* NVDS + CPFT: NEVER touch */
 
 /* 16 KB Boot ROM BLE Heap */
@@ -399,6 +403,10 @@ enum CoreOtaState : uint8_t {
 };
 
 static bool     g_ota_ready     = false;
+
+extern "C" bool hs6620_ota_initialized(void) {
+    return g_ota_ready;
+}
 static uint16_t g_conn_handle   = 0xFFFFu;
 static uint16_t g_svc_handle    = 0;
 static uint16_t g_rx_handle     = 0;
@@ -525,12 +533,21 @@ static void ota_commit() {
     ent[13] = (uint8_t)((g_total_len >> 24) & 0xFFu);
     ent[14] = 0xFF; ent[15] = 0xFF;
 
-    if (!safe_flash_erase(MBR_ADDR, sizeof(g_sector_buf)) ||
-        !safe_flash_write(MBR_ADDR, g_sector_buf, sizeof(g_sector_buf))) {
-        ota_ui_status("MBR ERR", C_RED);
-        ota_send_text("ERR\n");
-        g_ota_state = CORE_OTA_IDLE;
-        return;
+    /* Write the SAME patched entry to both MBR copies (primary 0x001000 +
+     * backup 0x002000). The Boot ROM falls back to the backup copy when the
+     * primary's 0x55AA magic is missing, so keeping both in sync means a
+     * power blip during the primary update still boots the new image.
+     * Factory units ship with the backup erased (verified in the stock
+     * dump) — writing the full patched sector recreates it. */
+    static const uint32_t mbr_addrs[2] = { MBR_ADDR, MBR_BAK_ADDR };
+    for (int i = 0; i < 2; i++) {
+        if (!safe_flash_erase(mbr_addrs[i], sizeof(g_sector_buf)) ||
+            !safe_flash_write(mbr_addrs[i], g_sector_buf, sizeof(g_sector_buf))) {
+            ota_ui_status("MBR ERR", C_RED);
+            ota_send_text("ERR\n");
+            g_ota_state = CORE_OTA_IDLE;
+            return;
+        }
     }
 
     g_ota_state = CORE_OTA_DONE;

@@ -70,8 +70,8 @@ Once flash firmware runs, `GPIO1` (`SWDIO`) is driven as the LCD hardware reset 
 
 | Flash Range | Size | Purpose | Safety |
 | :--- | ---: | :--- | :--- |
-| `0x001000`–`0x001FFF` | 4 KB | **MBR** (`0x55AA` at `+0x1FE`, Partition `0x60` entry at `+0x180`) | Updated atomically on OTA commit |
-| `0x002000`–`0x002FFF` | 4 KB | Backup MBR | Preserved |
+| `0x001000`–`0x001FFF` | 4 KB | **MBR** (`0x55AA` at `+0x1FE`, Partition `0x60` entry at `+0x180`) | Updated on OTA commit (primary) |
+| `0x002000`–`0x002FFF` | 4 KB | Backup MBR | Kept in sync on OTA commit — Boot ROM falls back to it if the primary's `0x55AA` is missing |
 | `0x003000`–`0x02FFFF` | 180 KB | Original stock firmware area | **Never touched by core OTA** |
 | `0x030000`–`0x047FFF` | **96 KB** | **Core OTA Slot A** (sector `0x30`) | Active/inactive A/B ping-pong |
 | `0x050000`–`0x067FFF` | **96 KB** | **Core OTA Slot B** (sector `0x50`) | Active/inactive A/B ping-pong |

@@ -1,20 +1,30 @@
 /*
- * 06_BLEOTAReceiver — FitPro LH716 (HS6620C) BLE OTA Receiver -> SPI Flash Slot B (0x030000)
+ * 06_BLEOTAReceiver — FitPro LH716 (HS6620C) standalone BLE OTA receiver
  *
  * Protocol over Nordic UART Service (NUS RX 6E400002-...):
- *   0x01 [uint32_t len][uint16_t crc16] : Erase Slot B (0x030000) and start OTA
+ *   0x01 [uint32_t len][uint16_t crc16] : Erase the INACTIVE flash slot and start OTA
  *   0x02 [bytes...]                     : Write firmware chunk (max 19 bytes/packet)
  *   0x03                                : Flush, verify CRC-16/XMODEM + vec[13]==0x66200400,
- *                                         update MBR 0x001180 -> sector 0x30, and reboot!
+ *                                         update MBR 0x001180 (+ backup MBR 0x002180),
+ *                                         and reboot into the new slot!
+ *
+ * A/B ping-pong, matching the core's built-in OTA (cores/hs6620/hs6620_ota.cpp):
+ *   Slot A = 0x030000 (sector 0x30), Slot B = 0x050000 (sector 0x50).
+ * The MBR's current Partition 0x60 start sector decides which slot is running;
+ * the OTHER slot receives the update, so a crash or power blip mid-update can
+ * never clobber the running image.
  */
 #include <JD9850.h>
 #include <OTAProgressUI.h>
 #include <HS6620BLE.h>
 
-static const uint32_t OTA_SLOT_ADDR   = 0x030000u; /* Slot B (sector 0x30) */
-static const uint32_t OTA_MAX_SIZE    = 96u * 1024u;
-static const uint32_t MBR_ADDR        = 0x001000u;
-static const uint32_t CALIB_START     = 0x07C000u; /* NVDS + CPFT: NEVER touch */
+static const uint32_t SLOT_A_ADDR   = 0x030000u; /* sector 0x30 */
+static const uint32_t SLOT_B_ADDR   = 0x050000u; /* sector 0x50 */
+static const uint8_t  SLOT_A_SECTOR = 0x30u;
+static const uint8_t  SLOT_B_SECTOR = 0x50u;
+static const uint32_t MBR_ADDR      = 0x001000u; /* primary MBR */
+static const uint32_t MBR_BAK_ADDR  = 0x002000u; /* backup MBR (Boot ROM fallback) */
+static const uint32_t CALIB_START   = 0x07C000u; /* NVDS + CPFT: NEVER touch */
 
 JD9850 tft;
 OTAProgressUI otaUI(tft);
@@ -31,6 +41,9 @@ static uint32_t g_totalLen   = 0;
 static uint16_t g_expectedCrc = 0;
 static uint32_t g_rxBytes    = 0;
 static uint32_t g_flashWritten = 0;
+
+static uint32_t g_slotAddr   = SLOT_A_ADDR; /* set on OTA start (inactive slot) */
+static uint8_t  g_slotSector = SLOT_A_SECTOR;
 
 static uint8_t  g_pageBuf[256];
 static uint16_t g_pageFill = 0;
@@ -56,11 +69,58 @@ static bool safeFlashWrite(uint32_t addr, const uint8_t *buf, uint32_t len) {
 static bool flushPageBuffer() {
     if (g_pageFill == 0) return true;
     uint32_t writeLen = g_pageFill;
-    if (!safeFlashWrite(OTA_SLOT_ADDR + g_flashWritten, g_pageBuf, writeLen)) {
+    if (!safeFlashWrite(g_slotAddr + g_flashWritten, g_pageBuf, writeLen)) {
         return false;
     }
     g_flashWritten += writeLen;
     g_pageFill = 0;
+    return true;
+}
+
+/* Rewrite the Partition 0x60 entry in BOTH MBR copies (primary + backup).
+ * The Boot ROM validates the primary MBR (sector 1) first and falls back to
+ * the backup (sector 2) when its 0x55AA magic is missing — keeping both in
+ * sync means either copy boots the latest image. */
+static bool updateMbrEntry(uint16_t crc) {
+    static const uint32_t mbrAddrs[2] = { MBR_ADDR, MBR_BAK_ADDR };
+
+    for (int i = 0; i < 2; i++) {
+        rom_sf_read(mbrAddrs[i], g_sectorBuf, sizeof(g_sectorBuf));
+        uint8_t *ent = &g_sectorBuf[0x180];
+        bool valid = (g_sectorBuf[0x1FE] == 0x55 && g_sectorBuf[0x1FF] == 0xAA &&
+                      ent[2] == 0x60);
+        if (!valid && i == 1) {
+            /* Backup MBR is blank/erased on factory units (verified in the
+             * stock dump) — recreate it from scratch so the ROM fallback
+             * actually has something to fall back to. */
+            memset(g_sectorBuf, 0xFF, sizeof(g_sectorBuf));
+            g_sectorBuf[0x1FE] = 0x55;
+            g_sectorBuf[0x1FF] = 0xAA;
+            ent[0] = 0xFF; ent[3] = 0xFF;
+            ent[14] = 0xFF; ent[15] = 0xFF;
+        } else if (!valid) {
+            /* Primary MBR invalid: don't touch it here, the backup copy was
+             * already updated (or will be) and the ROM will use it. */
+            continue;
+        }
+
+        ent[2]  = 0x60;
+        ent[4]  = (uint8_t)(crc & 0xFFu);
+        ent[5]  = (uint8_t)(crc >> 8);
+        ent[6]  = g_slotSector;
+        ent[7]  = 0x00;
+        ent[8]  = 0x00;
+        ent[9]  = 0x00;
+        ent[10] = (uint8_t)(g_totalLen & 0xFFu);
+        ent[11] = (uint8_t)((g_totalLen >> 8) & 0xFFu);
+        ent[12] = (uint8_t)((g_totalLen >> 16) & 0xFFu);
+        ent[13] = (uint8_t)((g_totalLen >> 24) & 0xFFu);
+
+        if (!safeFlashErase(mbrAddrs[i], sizeof(g_sectorBuf)) ||
+            !safeFlashWrite(mbrAddrs[i], g_sectorBuf, sizeof(g_sectorBuf))) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -81,7 +141,7 @@ static void handleOtaCommit() {
     while (pos < g_totalLen) {
         uint32_t chunk = g_totalLen - pos;
         if (chunk > sizeof(g_pageBuf)) chunk = sizeof(g_pageBuf);
-        rom_sf_read(OTA_SLOT_ADDR + pos, g_pageBuf, chunk);
+        rom_sf_read(g_slotAddr + pos, g_pageBuf, chunk);
         if (pos == 0 && chunk >= 0x38) {
             memcpy(&vec13, &g_pageBuf[0x34], 4);
         }
@@ -101,35 +161,7 @@ static void handleOtaCommit() {
         return;
     }
 
-    /* Update MBR at 0x001000 (+0x180) to boot Partition 0x60 from sector 0x30 */
-    rom_sf_read(MBR_ADDR, g_sectorBuf, sizeof(g_sectorBuf));
-    if (g_sectorBuf[0x1FE] != 0x55 || g_sectorBuf[0x1FF] != 0xAA) {
-        otaUI.showError("BAD MBR");
-        BLE.sendText("ERR\n");
-        g_state = OTA_IDLE;
-        return;
-    }
-
-    uint8_t *ent = &g_sectorBuf[0x180];
-    ent[0]  = 0xFF;
-    ent[1]  = 0xFF;
-    ent[2]  = 0x60;
-    ent[3]  = 0xFF;
-    ent[4]  = (uint8_t)(crc & 0xFFu);
-    ent[5]  = (uint8_t)(crc >> 8);
-    ent[6]  = 0x30; /* Start sector 0x30 -> 0x030000 */
-    ent[7]  = 0x00;
-    ent[8]  = 0x00;
-    ent[9]  = 0x00;
-    ent[10] = (uint8_t)(g_totalLen & 0xFFu);
-    ent[11] = (uint8_t)((g_totalLen >> 8) & 0xFFu);
-    ent[12] = (uint8_t)((g_totalLen >> 16) & 0xFFu);
-    ent[13] = (uint8_t)((g_totalLen >> 24) & 0xFFu);
-    ent[14] = 0xFF;
-    ent[15] = 0xFF;
-
-    if (!safeFlashErase(MBR_ADDR, sizeof(g_sectorBuf)) ||
-        !safeFlashWrite(MBR_ADDR, g_sectorBuf, sizeof(g_sectorBuf))) {
+    if (!updateMbrEntry(crc)) {
         otaUI.showError("MBR ERR");
         BLE.sendText("ERR\n");
         g_state = OTA_IDLE;
@@ -139,7 +171,8 @@ static void handleOtaCommit() {
     g_state = OTA_DONE;
     otaUI.showDone("UPDATED!");
     BLE.sendText("DONE\n");
-    Serial.println(F("[OTA] MBR updated -> Slot B (0x030000). Rebooting..."));
+    Serial.print(F("[OTA] Both MBR copies updated -> inactive slot 0x"));
+    Serial.println(g_slotAddr, HEX);
     delay(1500);
     rom_pmu_force_reboot();
 }
@@ -171,15 +204,29 @@ void onBleWrite(const uint8_t *data, uint16_t len) {
                          ((uint32_t)data[3] << 16) | ((uint32_t)data[4] << 24);
         uint16_t crc   = (uint16_t)data[5] | ((uint16_t)data[6] << 8);
 
-        if (fwLen < 64 || fwLen > OTA_MAX_SIZE) {
+        if (fwLen < 64 || fwLen > 96u * 1024u) {
             BLE.sendText("ERR_LEN\n");
             return;
         }
 
+        /* A/B ping-pong: pick the INACTIVE slot from the running MBR entry,
+         * exactly like the core's built-in OTA. Slot A (0x030000) running ->
+         * update into Slot B (0x050000), and vice versa. */
+        rom_sf_read(MBR_ADDR, g_sectorBuf, 0x200);
+        if (g_sectorBuf[0x186] == SLOT_A_SECTOR) {
+            g_slotAddr   = SLOT_B_ADDR;
+            g_slotSector = SLOT_B_SECTOR;
+        } else {
+            g_slotAddr   = SLOT_A_ADDR;
+            g_slotSector = SLOT_A_SECTOR;
+        }
+        Serial.print(F("[OTA] Targeting inactive slot 0x"));
+        Serial.println(g_slotAddr, HEX);
+
         uint32_t eraseLen = (fwLen + 0xFFFu) & ~0xFFFu;
         otaUI.begin("BLE OTA");
         otaUI.setStatus("Erasing...", JD9850_YELLOW);
-        if (!safeFlashErase(OTA_SLOT_ADDR, eraseLen)) {
+        if (!safeFlashErase(g_slotAddr, eraseLen)) {
             otaUI.showError("ERASE ERR");
             BLE.sendText("ERR\n");
             return;

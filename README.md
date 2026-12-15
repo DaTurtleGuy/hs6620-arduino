@@ -28,14 +28,14 @@ A ~$4 no-name "FitPro" fitness watch. `LH716-MB-V9.6` PCB (`20250513`), `HS6620C
 ## Highlights
 - **Always-On Wireless BLE OTA (Enabled by Default):**
   - Every compiled sketch automatically advertises **`FitPro-OTA`** over 2.4 GHz BLE (using the Boot ROM's built-in Nordic SoftDevice S130/S132 v2-compatible BLE 4.2 stack) with zero OTA boilerplate required in your `.ino`.
-  - Streams updates wirelessly into **A/B SPI Flash slots** (`0x030000` / `0x050000`, 96 KB each) while rendering a **flicker-free animated cyan shimmer progress bar** directly on the watch screen, verifying `CRC-16/XMODEM` + `vec[13] == 0x66200400` via flash read-back before atomically updating the MBR (`0x001000`).
+  - Streams updates wirelessly into **A/B SPI Flash slots** (`0x030000` / `0x050000`, 96 KB each) while rendering a **flicker-free animated cyan shimmer progress bar** directly on the watch screen, verifying `CRC-16/XMODEM` + `vec[13] == 0x66200400` via flash read-back, then committing by **updating both MBR copies** (primary `0x001000` + backup `0x002000`, which the Boot ROM uses as a fallback). Not power-fail atomic — a blip exactly during the MBR sector erase could still blank it — but with both copies synced the ROM's own fallback covers the realistic cases.
   - **Unbrickable Rescue Mode:** Holding the touch button (`GPIO14`) for 1.5 s on boot — or hitting a `HardFault` / `BusFault` / `UsageFault` in user code — boots straight into **`OTA RESCUE`** mode without running user `setup()`/`loop()`.
   - **Opt-Out:** Select `ota=disabled` (`-DDISABLE_OTA`) in `arduino-cli` or add `HS6620_DISABLE_OTA();` in your sketch to reclaim the 16 KB BLE ROM heap.
 - **Verified Hardware Drivers:**
   - **`HS6620Display` (`JD9850` + `OTAProgressUI`):** 24 MHz hardware SPI (`HS_SPI0`), 80×160 RGB565, built-in 5×7 font, `Print` inheritance, graphics primitives, automatic standalone `PIN_LCD_RST` (`GPIO1`) reset vs SWD-safe mode.
   - **`HS6620Power` (`WatchPower`):** ~5 µA hardware deep sleep (`rom_pmu_lowpower_enter(0)` + `rom_co_cpu_suspend()`) with invisible 40 ms glitch-filtered capacitive touch wakeup, charger detect, and software ISP reboot.
   - **`HS6620BLE` (`BLE`):** C++ peripheral wrapper around the Boot ROM BLE 4.2 stack + Nordic UART Service (for custom BLE apps compiled with `ota=disabled`).
-  - **Standard Arduino APIs:** `pinMode`, `digitalWrite`, `digitalRead`, `attachInterrupt`, 1 kHz SysTick `millis`/`micros`/`delay`, `Serial` (`HS_UART1` @ 115200), `SPI`, `Wire` (software I2C), `Print`, `Stream`, `String`, `PROGMEM`/`F()`/`dtostrf` shims (compatible with third-party ARM libraries such as `ArduinoJson`).
+  - **Standard Arduino APIs:** `pinMode`, `digitalWrite`, `digitalRead`, `attachInterrupt`, 1 kHz SysTick `millis`/`micros`/`delay`, `Serial` (`HS_UART1` @ 115200), `SPI`, `Wire` (software I2C), `Print`, `Stream`, `String`, `PROGMEM`/`F()`/`dtostrf` shims (compatible with third-party ARM libraries such as `ArduinoJson`). **`analogRead` is a stub returning 0** — the GP-ADC block has no public register map and is unverified on hardware.
 
 ---
 

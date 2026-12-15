@@ -2,6 +2,7 @@
  * HS6620C BLE 4.2 Peripheral implementation (ROM SoftDevice S130/S132 v2)
  */
 #include "HS6620BLE.h"
+#include "hs6620_ota.h"
 
 /* 16 KB BLE ROM heap (matches stock app 0x192f0..0x1d2f0) */
 static uint8_t g_ble_rom_heap[16384] __attribute__((aligned(4)));
@@ -32,6 +33,18 @@ HS6620BLEClass::HS6620BLEClass()
 }
 
 bool HS6620BLEClass::begin(const char *deviceName) {
+    /* GUARD: the built-in OTA module (ota=enabled, default) already runs the
+     * full Boot ROM BLE bring-up with its own 16 KB heap and its own event
+     * handler. Running this init a second time would re-register the ROM
+     * allocator mid-flight and double-allocate 32 KB of the 128 KB SRAM —
+     * undefined behaviour. With OTA enabled, BLE class APIs are provided BY
+     * the OTA module's own stack; compile with ota=disabled to use this
+     * standalone wrapper (see examples/03_BLEUart, examples/06).
+     * Declared in cores/hs6620/hs6620_ota.h (C linkage). */
+    if (hs6620_ota_initialized()) {
+        return true; /* already up via the OTA module — nothing to do */
+    }
+
     if (deviceName && deviceName[0]) {
         strncpy(_name, deviceName, sizeof(_name) - 1);
         _name[sizeof(_name) - 1] = '\0';

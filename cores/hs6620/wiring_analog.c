@@ -13,8 +13,10 @@ void analogReadResolution(int bits) {
 
 int analogRead(uint8_t pin) {
     /*
-     * Placeholder until GP-ADC calibration registers at HS_ADC_BASE (0x400A0000)
-     * are verified live on GPIO2 (PIN_VBAT). Returns 0 safely without faulting.
+     * STUB — returns 0. GP-ADC is NOT wired up yet: the datasheet documents
+     * the block but no register map, and the calibration path at
+     * HS_ADC_BASE (0x400A0000) is unverified live on GPIO2 (PIN_VBAT).
+     * Returns 0 safely instead of faulting. Do not rely on it.
      */
     (void)pin;
     (void)g_adc_bits;

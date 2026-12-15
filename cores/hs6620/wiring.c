@@ -33,6 +33,9 @@ unsigned long micros(void) {
         m2 = g_millis_count;
     } while (m1 != m2);
 
+    /* NOTE: the divide below is a runtime div per call (~30 cycles on M3).
+     * F_CPU is a multiple of 1 MHz (24 MHz), so this could be a multiply by
+     * the reciprocal — only bother if profiling says micros() is hot. */
     uint32_t elapsed_ticks = reload - cvr;
     uint32_t sub_us = elapsed_ticks / (F_CPU / 1000000u);
     return (m1 * 1000u) + sub_us;

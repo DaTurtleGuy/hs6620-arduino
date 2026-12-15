@@ -1,0 +1,41 @@
+name: compile-examples
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fqbn:
+          - fitpro:hs6620:lh716
+          - fitpro:hs6620:lh716:boot=flash,upload=ble
+          - fitpro:hs6620:lh716:ota=disabled
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install arduino-cli
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh
+          echo "$PWD/bin" >> $GITHUB_PATH
+
+      - name: Install ARM toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Add hardware path
+        run: |
+          mkdir -p ~/Arduino/hardware/fitpro
+          ln -s "$GITHUB_WORKSPACE" ~/Arduino/hardware/fitpro/hs6620
+
+      - name: Compile all examples
+        run: |
+          set -e
+          for ex in examples/*/; do
+            name=$(basename "$ex")
+            echo "=== $name (${{ matrix.fqbn }}) ==="
+            arduino-cli compile --fqbn "${{ matrix.fqbn }}" "$ex" | tail -n 3
+          done

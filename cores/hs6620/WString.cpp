@@ -222,6 +222,11 @@ void String::setCharAt(unsigned int index, char c) {
 }
 
 char &String::operator[](unsigned int index) {
+    /* NOTE (Arduino core convention): out-of-range index returns a shared
+     * static dummy, NOT a reference into the buffer. Writing through it
+     * (e.g. s[5] = 'x' on a short string) silently does nothing — it does
+     * not corrupt memory, but it also does not grow the string. Use
+     * setCharAt() + bounds checks if you need strict behaviour. */
     static char dummy = 0;
     if (index >= _len || !_buf) {
         dummy = 0;

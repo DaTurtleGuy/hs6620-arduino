@@ -20,6 +20,11 @@ void hs6620_ota_init(bool rescueMode);
 /* Non-blocking background BLE OTA event pump (called from yield() / loop()) */
 void hs6620_ota_poll(void);
 
+/* True once the OTA module has run the full Boot ROM BLE bring-up (its own
+ * 16 KB heap + event handler). HS6620BLE::begin() checks this to avoid
+ * double-initializing the ROM stack. */
+bool hs6620_ota_initialized(void);
+
 #ifdef __cplusplus
 }
 #endif
