@@ -1,5 +1,6 @@
 menu.boot=Boot Target
 menu.ota=BLE OTA
+menu.otaname=OTA Name
 menu.upload=Upload Method
 
 lh716.name=FitPro LH716 (HS6620C)
@@ -15,6 +16,7 @@ lh716.build.board=FITPRO_LH716
 lh716.build.core=hs6620
 lh716.build.variant=lh716_v96
 lh716.build.arch=HS6620
+lh716.build.otaname=FitPro-OTA
 lh716.build.ldscript=hs6620_sram.ld
 lh716.build.extra_flags=
 
@@ -31,6 +33,19 @@ lh716.menu.ota.enabled.build.extra_flags=
 
 lh716.menu.ota.disabled=Disabled (-DDISABLE_OTA, saves 16 KB RAM)
 lh716.menu.ota.disabled.build.extra_flags=-DDISABLE_OTA
+
+# OTA Name menu: BLE advertised name (Tools -> OTA Name).
+# Fully custom: arduino-cli compile --build-property build.otaname=MyWatch
+lh716.menu.otaname.default=FitPro-OTA (default)
+lh716.menu.otaname.default.build.otaname=FitPro-OTA
+lh716.menu.otaname.A=FitPro-OTA-A
+lh716.menu.otaname.A.build.otaname=FitPro-OTA-A
+lh716.menu.otaname.B=FitPro-OTA-B
+lh716.menu.otaname.B.build.otaname=FitPro-OTA-B
+lh716.menu.otaname.C=FitPro-OTA-C
+lh716.menu.otaname.C.build.otaname=FitPro-OTA-C
+lh716.menu.otaname.D=FitPro-OTA-D
+lh716.menu.otaname.D.build.otaname=FitPro-OTA-D
 
 # Upload Method menu
 lh716.menu.upload.sram=ST-Link SWD (SRAM 0x20000000)

@@ -45,7 +45,7 @@ int main(void) {
     }
 
     if (rescue && hs6620_ota_enabled()) {
-        hs6620_ota_init(true); /* Never returns: stays in OTA Rescue Mode */
+        hs6620_ota_init(true); /* Stays in OTA Rescue Mode (hold touch 3s to reboot normal) */
     }
 
     setup();

@@ -35,7 +35,7 @@ A ~$4 no-name "FitPro" fitness watch. `LH716-MB-V9.6` PCB (`20250513`), `HS6620C
   - **`HS6620Display` (`JD9850` + `OTAProgressUI`):** 24 MHz hardware SPI (`HS_SPI0`), 80×160 RGB565, built-in 5×7 font, `Print` inheritance, graphics primitives, automatic standalone `PIN_LCD_RST` (`GPIO1`) reset vs SWD-safe mode.
   - **`HS6620Power` (`WatchPower`):** ~5 µA hardware deep sleep (`rom_pmu_lowpower_enter(0)` + `rom_co_cpu_suspend()`) with invisible 40 ms glitch-filtered capacitive touch wakeup, charger detect, and software ISP reboot.
   - **`HS6620BLE` (`BLE`):** C++ peripheral wrapper around the Boot ROM BLE 4.2 stack + Nordic UART Service (for custom BLE apps compiled with `ota=disabled`).
-  - **Standard Arduino APIs:** `pinMode`, `digitalWrite`, `digitalRead`, `attachInterrupt`, 1 kHz SysTick `millis`/`micros`/`delay`, `Serial` (`HS_UART1` @ 115200), `SPI`, `Wire` (software I2C), `Print`, `Stream`, `String`, `PROGMEM`/`F()`/`dtostrf` shims (compatible with third-party ARM libraries such as `ArduinoJson`). **`analogRead` is a stub returning 0** — the GP-ADC block has no public register map and is unverified on hardware.
+  - **Standard Arduino APIs:** `pinMode`, `digitalWrite`, `digitalRead`, `attachInterrupt`, 1 kHz SysTick `millis`/`micros`/`delay`, `Serial` (`HS_UART1` @ 115200), `SPI`, `Wire` (software I2C), `Print`, `Stream`, `String`, `PROGMEM`/`F()`/`dtostrf` shims (compatible with third-party ARM libraries such as `ArduinoJson`). **`analogRead(A0/PIN_VBAT)` is LIVE** (GP-ADC sequence RE'd from stock `app 0x7624` — see `cores/hs6620/hs6620_adc.c` + `examples/07_BatteryTest`). Other pins return 0 (only GPIO2 is wired to the battery divider on LH716). `mV` fit is uncalibrated — verify with a meter and use `hs6620_battery_calibrate()`.
 
 ---
 

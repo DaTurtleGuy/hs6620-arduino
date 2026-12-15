@@ -14,6 +14,12 @@ extern "C" {
 /* Sketch/board opt-out hook: override with HS6620_DISABLE_OTA() or -DDISABLE_OTA */
 bool hs6620_ota_enabled(void);
 
+/* BLE OTA advertised name. Default "FitPro-OTA" (Tools -> OTA Name menu sets
+ * -DHS6620_OTA_NAME via build.otaname). Sketch can also call
+ * hs6620_ota_set_name() in initVariant() (runs before OTA bring-up). */
+void hs6620_ota_set_name(const char *name);
+const char *hs6620_ota_get_name(void);
+
 /* Initialize always-on BLE OTA ("FitPro-OTA"). If rescueMode==true, never returns. */
 void hs6620_ota_init(bool rescueMode);
 

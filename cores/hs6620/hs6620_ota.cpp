@@ -1,11 +1,15 @@
 /*
  * Always-On Core BLE OTA + Self-Contained JD9850 Animated Progress Bar
  *
- * - Advertises "FitPro-OTA" with Nordic UART Service (6E400001-B5A3-F393-E0A9-E50E24DCCA9E)
+ * - Advertises HS6620_OTA_NAME (default "FitPro-OTA") with Nordic UART
+ *   Service (6E400001-B5A3-F393-E0A9-E50E24DCCA9E). Set via Tools -> OTA Name
+ *   menu (build.otaname), -DHS6620_OTA_NAME="MyWatch", or
+ *   hs6620_ota_set_name() in initVariant().
  * - Uses A/B Flash Slots: Slot A = 0x030000 (sector 0x30), Slot B = 0x050000 (sector 0x50)
  * - NEVER touches stock FitPro (0x003000..0x02FFFF) or NVDS/CPFT (0x07C000..0x07FFFF)
  * - Rescue Mode: hold PIN_TOUCH (GPIO14) on boot OR trigger a HardFault -> boots straight
  *   into "OTA RESCUE" screen and stays advertising without running user setup()/loop().
+ *   Hold touch 3s in rescue to reboot back to the normal sketch (no power-cycle).
  */
 #include "Arduino.h"
 #include "hs6620_ota.h"
@@ -25,6 +29,28 @@ extern "C" void hs6620_ota_poll(void) {}
 
 extern "C" __attribute__((weak)) bool hs6620_ota_enabled(void) {
     return true;
+}
+
+/* Customizable BLE OTA name (max 28 chars: 31B adv - 3B flags overhead).
+ * Set at compile time via -DHS6620_OTA_NAME="..." (Tools -> OTA Name menu)
+ * or at runtime via hs6620_ota_set_name() in initVariant(). */
+#ifndef HS6620_OTA_NAME
+#define HS6620_OTA_NAME "FitPro-OTA"
+#endif
+static char g_ota_name[29] = HS6620_OTA_NAME;
+
+extern "C" void hs6620_ota_set_name(const char *name) {
+    if (!name || !*name) return;
+    size_t n = strlen(name);
+    if (n > 28) n = 28;
+    memcpy(g_ota_name, name, n);
+    g_ota_name[n] = '\0';
+    /* NOTE: call this in initVariant() (runs before hs6620_ota_init).
+     * Calling after OTA is up takes effect on the next reboot/re-advertise. */
+}
+
+extern "C" const char *hs6620_ota_get_name(void) {
+    return g_ota_name;
 }
 
 extern "C" bool hs6620_ota_initialized(void);
@@ -439,8 +465,9 @@ static void ota_send_text(const char *s) {
 static void ota_start_adv() {
     uint8_t adv[31];
     uint8_t idx = 0;
-    const char *name = "FitPro-OTA";
+    const char *name = g_ota_name;
     size_t nlen = strlen(name);
+    if (nlen > 28) nlen = 28;
     adv[idx++] = 2;
     adv[idx++] = 0x01;
     adv[idx++] = 0x06;
@@ -454,6 +481,62 @@ static void ota_start_adv() {
     memset(&params, 0, sizeof(params));
     params.type     = 0x00; /* ADV_IND */
     params.interval = 160;  /* 100 ms */
+    rom_sd_ble_gap_adv_start(&params);
+}
+
+/* Battery + charger + uptime telemetry in scan response (company 0xFFFF):
+ * AD = [len][0xFF][FF FF][raw u16LE][mv u16LE][pct u8][level u8][chg u8]
+ *      [uptime u16LE s][rst u8 = PMU RST_STAT low byte],
+ * chg = rom_pmu_charger_status(): 0=unplugged, 1=charging, 2=full.
+ * Refreshed every 10 s when idle + disconnected so the host can iterate
+ * (`--list`) without asking the human to read the LCD. Never touched
+ * mid-transfer or while connected. */
+static uint32_t g_batt_last_ms = 0;
+static bool g_batt_first = true;
+
+static uint8_t ota_build_adv(uint8_t *adv) {
+    uint8_t idx = 0;
+    size_t nlen = strlen(g_ota_name);
+    if (nlen > 28) nlen = 28;
+    adv[idx++] = 2;
+    adv[idx++] = 0x01;
+    adv[idx++] = 0x06;
+    adv[idx++] = (uint8_t)(nlen + 1);
+    adv[idx++] = 0x09;
+    memcpy(&adv[idx], g_ota_name, nlen);
+    idx += (uint8_t)nlen;
+    return idx;
+}
+
+static void ota_push_battery_sr(void) {
+    if (g_ota_state != CORE_OTA_IDLE || g_conn_handle != 0xFFFFu) return;
+    int raw = hs6620_battery_raw(); /* single ~3 ms conversion */
+    if (raw < 0) return;
+    int mv = hs6620_battery_mv_from_raw(raw);
+    int lv = hs6620_battery_level_from_raw(raw);
+    int pct = hs6620_battery_percent_from_level(lv);
+    int chg = (int)rom_pmu_charger_status(); /* 0=unplugged,1=charging,2=full */
+    if (chg < 0 || chg > 2) chg = 0;
+    uint16_t up = (uint16_t)(millis() / 1000u);
+    if (up > 65000u) up = 65000u;
+    uint8_t rst = (uint8_t)(HS_PMU_RST_STAT & 0xFFu);
+    uint8_t sr[14];
+    sr[0] = 13; sr[1] = 0xFF; sr[2] = 0xFF; sr[3] = 0xFF;
+    sr[4] = (uint8_t)(raw & 0xFF); sr[5] = (uint8_t)((raw >> 8) & 0xFF);
+    sr[6] = (uint8_t)(mv & 0xFF);  sr[7] = (uint8_t)((mv >> 8) & 0xFF);
+    sr[8] = (uint8_t)(pct < 0 ? 0xFF : pct);
+    sr[9] = (uint8_t)(lv < 0 ? 0xFF : lv);
+    sr[10] = (uint8_t)chg;
+    sr[11] = (uint8_t)(up & 0xFF); sr[12] = (uint8_t)((up >> 8) & 0xFF);
+    sr[13] = rst;
+    uint8_t adv[31];
+    uint8_t alen = ota_build_adv(adv);
+    rom_sd_ble_gap_adv_stop();
+    rom_sd_ble_gap_adv_data_set(adv, alen, sr, sizeof(sr));
+    ble_gap_adv_params_t params;
+    memset(&params, 0, sizeof(params));
+    params.type     = 0x00;
+    params.interval = 160;
     rom_sd_ble_gap_adv_start(&params);
 }
 
@@ -704,7 +787,8 @@ extern "C" void hs6620_ota_init(bool rescueMode) {
     rom_sd_ble_evt_handler_set(ota_on_ble_evt);
 
     ble_gap_conn_sec_mode_t open_perm = { 1, 1 };
-    rom_sd_ble_gap_device_name_set(&open_perm, (const uint8_t *)"FitPro-OTA", 10);
+    rom_sd_ble_gap_device_name_set(&open_perm, (const uint8_t *)g_ota_name,
+                                   (uint16_t)strlen(g_ota_name));
 
     ble_gap_conn_params_t ppcp = { 16, 32, 0, 400 };
     rom_sd_ble_gap_ppcp_set(&ppcp);
@@ -775,11 +859,62 @@ extern "C" void hs6620_ota_init(bool rescueMode) {
     interrupts();
 
     if (rescueMode) {
+        pinMode(PIN_TOUCH, INPUT_PULLUP);
         lcd_init_ota_panel();
         ota_ui_begin("OTA RESCUE");
-        ota_ui_status("FitPro-OTA", C_YELLOW);
+        ota_ui_status(g_ota_name, C_YELLOW);
+        uint32_t rescue_t0 = millis();
+        uint32_t touch_t0 = 0;
+        bool touching = false;
+        bool hint_on = false;
         for (;;) {
             hs6620_ota_poll();
+            // Only allow exit when idle (not mid-transfer). During
+            // RECEIVING/COMMIT the UI status belongs to the OTA flow.
+            if (g_ota_state != CORE_OTA_IDLE) {
+                touching = false;
+                continue;
+            }
+            uint32_t now = millis();
+            // Alternate hint so an assembled watch shows how to leave
+            // without a power-cycle: "<name>" <-> "Hold 3s exit".
+            if (!touching && (now - rescue_t0 >= 2500u)) {
+                rescue_t0 = now;
+                hint_on = !hint_on;
+                ota_ui_status(hint_on ? "Hold 3s exit" : g_ota_name,
+                              hint_on ? C_GREY : C_YELLOW);
+            }
+            if (digitalRead(PIN_TOUCH) == LOW) {
+                if (!touching) {
+                    touching = true;
+                    touch_t0 = now;
+                }
+                uint32_t held = now - touch_t0;
+                if (held >= 300u) {
+                    char buf[16];
+                    unsigned remain = (held >= 3000u) ? 0u : (unsigned)(3u - held / 1000u);
+                    snprintf(buf, sizeof(buf), "Exit %us", remain);
+                    ota_ui_status(buf, C_CYAN);
+                }
+                if (held >= 3000u) {
+                    // Hold-to-exit: leave rescue, boot normal sketch.
+                    // Must wait for release first, otherwise main.cpp's
+                    // 1.5s touch-hold check would re-enter rescue.
+                    *(volatile uint32_t *)0x2001DFFCu = 0u;
+                    ota_ui_begin("REBOOTING");
+                    ota_ui_status("Release btn!", C_GREEN);
+                    uint32_t wait_t0 = millis();
+                    while (digitalRead(PIN_TOUCH) == LOW) {
+                        hs6620_ota_poll();
+                        if (millis() - wait_t0 > 10000u) break;
+                    }
+                    delay(200);
+                    rom_pmu_force_reboot();
+                    while (1) {}
+                }
+            } else {
+                touching = false;
+            }
         }
     }
 }
@@ -800,6 +935,17 @@ extern "C" void hs6620_ota_poll(void) {
 
     if (g_ota_state == CORE_OTA_COMMIT) {
         ota_commit();
+    }
+
+    /* Idle battery telemetry: refresh scan response every 10 s (first poll
+     * immediately) so `--list` shows raw/mV/pct without LCD reads. */
+    if (g_ota_state == CORE_OTA_IDLE && g_conn_handle == 0xFFFFu) {
+        uint32_t now = millis();
+        if (g_batt_first || (now - g_batt_last_ms >= 10000u)) {
+            g_batt_first = false;
+            g_batt_last_ms = now;
+            ota_push_battery_sr();
+        }
     }
 
     in_poll = false;

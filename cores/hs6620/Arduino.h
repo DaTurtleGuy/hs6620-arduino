@@ -13,6 +13,7 @@
 
 #include "hs6620_rom.h"
 #include "hs6620_ota.h"
+#include "hs6620_adc.h"
 #include "binary.h"
 
 #define HS6620_DISABLE_OTA() extern "C" bool hs6620_ota_enabled(void) { return false; }

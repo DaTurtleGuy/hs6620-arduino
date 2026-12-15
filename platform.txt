@@ -23,9 +23,9 @@ compiler.ar.flags=rcs
 compiler.c.elf.flags=-mcpu=cortex-m3 -mthumb -Os -nostartfiles --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections "-Wl,-Map,{build.path}/{build.project_name}.map"
 compiler.c.elf.libs=-lc -lm -lgcc
 
-compiler.c.extra_flags=
-compiler.cpp.extra_flags=
-compiler.S.extra_flags=
+compiler.c.extra_flags=-DHS6620_OTA_NAME="{build.otaname}"
+compiler.cpp.extra_flags=-DHS6620_OTA_NAME="{build.otaname}"
+compiler.S.extra_flags=-DHS6620_OTA_NAME="{build.otaname}"
 compiler.c.elf.extra_flags=
 compiler.ar.extra_flags=
 
@@ -65,6 +65,10 @@ tools.swd_sram.upload.params.quiet=
 tools.swd_sram.upload.pattern=python3 "{runtime.platform.path}/tools/upload_sram.py" "{build.path}/{build.project_name}.bin"
 
 # Uploader: Wireless BLE OTA to SPI Flash A/B Slots
+# {serial.port} doubles as the target picker (Tools -> Port, or
+# `arduino-cli upload --port <name|mac>`). Serial paths (/dev/*, COM*) are
+# ignored and auto-discovery is used. Use --list to scan:
+#   python3 tools/ble_ota_upload.py --list
 tools.ble_ota.upload.params.verbose=-v
 tools.ble_ota.upload.params.quiet=
-tools.ble_ota.upload.pattern=python3 "{runtime.platform.path}/tools/ble_ota_upload.py" "{build.path}/{build.project_name}.bin"
+tools.ble_ota.upload.pattern=python3 "{runtime.platform.path}/tools/ble_ota_upload.py" "{build.path}/{build.project_name}.bin" "{serial.port}"
